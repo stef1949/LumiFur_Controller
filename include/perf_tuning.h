@@ -62,10 +62,6 @@
 #define LF_APDS_PROX_SAMPLE_INTERVAL_MS 250UL
 #endif
 
-#ifndef LF_APDS_USE_CLEAR_ONLY_LUX
-#define LF_APDS_USE_CLEAR_ONLY_LUX 1
-#endif
-
 // Input / state persistence tuning
 #ifndef LF_LAST_VIEW_PERSIST_DELAY_MS
 #define LF_LAST_VIEW_PERSIST_DELAY_MS 750UL

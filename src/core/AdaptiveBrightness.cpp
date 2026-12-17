@@ -1,4 +1,5 @@
 #include "core/AdaptiveBrightness.h"
+#include "core/ApdsLuxMath.h"
 #include "core/BrightnessSmoothing.h"
 
 #include <Arduino.h>
@@ -42,9 +43,7 @@ uint16_t apdsIntegrationTimeMs = 10;
 constexpr uint16_t APDS_LUX_INTEGRATION_MIN_MS = 3;
 constexpr uint16_t APDS_LUX_INTEGRATION_MAX_MS = 100;
 constexpr uint16_t APDS_CLEAR_LOW_COUNT = 200;
-constexpr uint16_t APDS_CLEAR_HIGH_COUNT = 8000;
-constexpr float APDS_LUX_REFERENCE_INTEGRATION_MS = 10.0f;
-constexpr float APDS_LUX_REFERENCE_GAIN = 4.0f;
+// The step-down threshold depends on the integration steps; see apds_lux::highThresholdForCycles.
 
 float smoothedLux = 50.0f;
 constexpr float luxSmoothingFactor = 0.35f;
@@ -99,26 +98,17 @@ apds9960AGain_t apdsStepGain(apds9960AGain_t gain, bool increase)
   }
 }
 
-float calculateLuxFromRgb(uint16_t r, uint16_t g, uint16_t b)
+// Steps the sensor actually integrates for, which can be more than the requested ms implies.
+uint16_t apdsIntegrationCycles()
 {
-  float illuminance = (-0.32466f * r) + (1.57837f * g) + (-0.73191f * b);
-  if (illuminance < 0.0f)
-  {
-    illuminance = 0.0f;
-  }
-  return illuminance;
+  return apds_lux::cyclesForRequestedMs(apdsIntegrationTimeMs);
 }
 
-float scaleLuxForSettings(float luxRaw)
+// Lux comes from the clear channel alone. The library's RGB formula was written for the TCS34725
+// and does not match the APDS9960's channel responses (Adafruit_APDS9960 issue #42).
+float clearToLuxForSettings(uint16_t clear)
 {
-  const float gain = apdsGainToFloat(apdsColorGain);
-  const float integrationMs = static_cast<float>(apdsIntegrationTimeMs);
-  if (gain <= 0.0f || integrationMs <= 0.0f)
-  {
-    return luxRaw;
-  }
-  const float scale = (APDS_LUX_REFERENCE_INTEGRATION_MS * APDS_LUX_REFERENCE_GAIN) / (integrationMs * gain);
-  return luxRaw * scale;
+  return apds_lux::clearToLux(clear, apdsGainToFloat(apdsColorGain), apdsIntegrationCycles());
 }
 
 #if defined(APDS_AVAILABLE)
@@ -177,7 +167,9 @@ void adjustApdsColorRange(uint16_t clear)
 {
   bool changed = false;
 
-  if (clear >= APDS_CLEAR_HIGH_COUNT)
+  // A fixed count can be above saturation for short integrations (4 steps saturate at 4100),
+  // which left bright light stuck clipped instead of stepping the range down.
+  if (clear >= apds_lux::highThresholdForCycles(apdsIntegrationCycles()))
   {
     if (apdsColorGain != APDS9960_AGAIN_1X)
     {
@@ -242,7 +234,6 @@ void updateAmbientLightSample()
   }
 
   const uint32_t startMicros = micros();
-#if LF_APDS_USE_CLEAR_ONLY_LUX
   uint16_t c = 0;
   if (!readApdsClearChannel(c))
   {
@@ -250,17 +241,8 @@ void updateAmbientLightSample()
   }
 
   lastKnownClearValue = c;
-  lastKnownLuxValue = scaleLuxForSettings(static_cast<float>(c));
-#else
-  uint16_t r = 0;
-  uint16_t g = 0;
-  uint16_t b = 0;
-  uint16_t c = 0;
-    apds.getColorData(&r, &g, &b, &c);
-
-    lastKnownClearValue = c;
-    lastKnownLuxValue = scaleLuxForSettings(calculateLuxFromRgb(r, g, b));
-#endif
+  // A saturated sample is a lower bound; the range steps down below so later samples recover.
+  lastKnownLuxValue = clearToLuxForSettings(c);
 
   lastAmbientSampleMs = now;
   lastKnownAmbientValid = true;
@@ -272,11 +254,13 @@ void updateAmbientLightSample()
   if (now - lastLogTime >= logInterval)
   {
     lastLogTime = now;
-    Serial.printf("Ambient light: clear=%u lux=%.1f gain=%.0fx it=%ums\n",
+    Serial.printf("Ambient light: clear=%u lux=%.1f gain=%.0fx it=%ums steps=%u%s\n",
                   c,
                   lastKnownLuxValue,
                   apdsGainToFloat(apdsColorGain),
-                  apdsIntegrationTimeMs);
+                  apdsIntegrationTimeMs,
+                  apdsIntegrationCycles(),
+                  apds_lux::isSaturated(c, apdsIntegrationCycles()) ? " SATURATED" : "");
   }
 #endif
 }
