@@ -75,7 +75,23 @@ std::uint8_t glyphFor(std::uint32_t codepoint)
   case 0x0152: return 0x8C; // OE ligature
   case 0x0153: return 0x9C; // oe ligature
   case 0x0178: return 0x9F; // Y diaeresis
+  case 0x2013: return 0x96; // en dash
+  case 0x2014: return 0x97; // em dash
+  case 0x2018: return 0x91; // left single quotation mark
   case 0x2019: return 0x92; // right single quotation mark (apostrophe)
+  case 0x201A: return 0x82; // low single quotation mark
+  case 0x201C: return 0x93; // left double quotation mark
+  case 0x201D: return 0x94; // right double quotation mark
+  case 0x201E: return 0x84; // low double quotation mark
+  case 0x2026: return 0x85; // ellipsis
+  case 0x2039: return 0x8B; // left single guillemet
+  case 0x203A: return 0x9B; // right single guillemet
+  case 0x20AC: return 0x80; // euro sign
+
+  // No-break spaces. The text never wraps, so a normal space is equivalent.
+  case 0x00A0:
+  case 0x202F:
+    return ' ';
 
   // Latin-1: Windows-1252 uses the same value.
   case 0xAB: case 0xBB:                       // guillemets

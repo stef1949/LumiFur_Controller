@@ -6,9 +6,10 @@ namespace scroll
 {
 
 // Converts UTF-8 text to the one-byte-per-glyph text used by ScrollSans9pt8b.
-// ASCII is copied unchanged. The supported German and French characters become
-// their Windows-1252 code, and U+1E9E (capital sharp s) becomes "SS". Everything
-// else, including malformed or cut-off UTF-8, is dropped.
+// ASCII is copied unchanged. The supported German and French letters and
+// typographic punctuation become their Windows-1252 code, no-break spaces become
+// a normal space, and U+1E9E (capital sharp s) becomes "SS". Everything else,
+// including malformed or cut-off UTF-8, is dropped.
 //
 // Reads up to the first NUL, and never more than textCapacity bytes. Always
 // NUL-terminates glyphs when glyphCapacity > 0. Returns the glyph count.

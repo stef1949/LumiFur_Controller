@@ -18,7 +18,9 @@ from freetype.raw import FT_Property_Set
 POINT_SIZE = 9
 DPI = 141
 FIRST, LAST = 0x20, 0xFF
-EXTRA_CHARACTERS = "äÄöÖüÜßàÀâÂæÆçÇéÉèÈêÊëËîÎïÏôÔœŒùÙûÛÿŸ«»\u2019"
+EXTRA_CHARACTERS = (
+    "äÄöÖüÜßàÀâÂæÆçÇéÉèÈêÊëËîÎïÏôÔœŒùÙûÛÿŸ«»"
+    "\u2018\u2019\u201A\u201C\u201D\u201E\u2039\u203A\u2013\u2014\u2026\u20AC")
 
 HEADER = """\
 #pragma once
@@ -28,8 +30,8 @@ HEADER = """\
 // FreeSans 9 pt for scrolling text, indexed by Windows-1252 code.
 // 0x20-0x7E: copied from FreeSans9pt7b.h in Adafruit GFX 1.13.0.
 // 0x80-0xFF: rendered from FreeSans.ttf in GNU FreeFont 20120503. Only the
-// German and French characters produced by scroll::utf8ToGlyphText() exist; the
-// other slots are empty.
+// characters produced by scroll::utf8ToGlyphText() exist; the other slots are
+// empty.
 //
 // GNU FreeFont is Copyleft 2002-2012 Free Software Foundation, licensed under
 // the GNU GPL version 3 or later with a font-embedding exception. See

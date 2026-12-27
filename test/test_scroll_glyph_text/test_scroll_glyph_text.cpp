@@ -40,7 +40,7 @@ struct Mapping
   const char *glyphs;
 };
 
-// Every accented character the scrolling text must draw.
+// Every non-ASCII character the scrolling text must draw with its own glyph.
 const Mapping kMappings[] = {
     {"ä", "\xE4"}, {"Ä", "\xC4"}, {"ö", "\xF6"}, {"Ö", "\xD6"},
     {"ü", "\xFC"}, {"Ü", "\xDC"}, {"ß", "\xDF"},
@@ -53,6 +53,9 @@ const Mapping kMappings[] = {
     {"ù", "\xF9"}, {"Ù", "\xD9"}, {"û", "\xFB"}, {"Û", "\xDB"},
     {"ÿ", "\xFF"}, {"Ÿ", "\x9F"},
     {"«", "\xAB"}, {"»", "\xBB"}, {"\u2019", "\x92"},
+    {"“", "\x93"}, {"”", "\x94"}, {"„", "\x84"}, {"‘", "\x91"}, {"‚", "\x82"},
+    {"–", "\x96"}, {"—", "\x97"}, {"…", "\x85"}, {"€", "\x80"},
+    {"‹", "\x8B"}, {"›", "\x9B"},
 };
 
 std::string convert(const std::string &text)
@@ -88,7 +91,7 @@ void tearDown(void) {}
 
 void test_every_required_character_is_mapped(void)
 {
-  TEST_ASSERT_EQUAL_size_t(40, sizeof(kMappings) / sizeof(kMappings[0]));
+  TEST_ASSERT_EQUAL_size_t(51, sizeof(kMappings) / sizeof(kMappings[0]));
   for (const Mapping &mapping : kMappings)
   {
     expectConversion(mapping.utf8, mapping.glyphs);
@@ -108,6 +111,15 @@ void test_sample_messages(void)
   expectConversion("Grüße", "Gr\xFC\xDF" "e");
   expectConversion("C’est l’été", "C\x92" "est l\x92\xE9t\xE9");
   expectConversion("«Ça va ?»", "\xAB\xC7" "a va ?\xBB");
+  expectConversion("„Grüße“ – schön…", "\x84Gr\xFC\xDF" "e\x93 \x96 sch\xF6n\x85");
+  expectConversion("“It’s me” — 5 €", "\x93It\x92s me\x94 \x97 5 \x80");
+}
+
+void test_no_break_spaces_become_spaces(void)
+{
+  expectConversion("a\u00A0b", "a b");
+  expectConversion("a\u202Fb", "a b");
+  expectConversion("«\u00A0Ça va\u202F?\u00A0»", "\xAB \xC7" "a va ? \xBB");
 }
 
 void test_ascii_is_unchanged(void)
@@ -160,6 +172,27 @@ void test_message_cut_inside_a_letter(void)
   expectConversion("a\xF0\x9F\x98", "a");
 }
 
+// Every supported character, cut after each of its bytes but the last.
+void test_every_supported_character_can_be_cut(void)
+{
+  std::string characters[sizeof(kMappings) / sizeof(kMappings[0]) + 3] = {
+      "ẞ", "\u00A0", "\u202F"};
+  std::size_t count = 3;
+  for (const Mapping &mapping : kMappings)
+    characters[count++] = mapping.utf8;
+  for (const std::string &character : characters)
+  {
+    TEST_ASSERT_GREATER_THAN_size_t(1, character.size());
+    for (std::size_t kept = 1; kept < character.size(); ++kept)
+    {
+      expectConversion("a" + character.substr(0, kept), "a");
+      expectConversion("a" + character.substr(0, kept) + "b", "ab");
+      const std::string filler(63 - kept, 'a');
+      expectConversion(filler + character.substr(0, kept), filler);
+    }
+  }
+}
+
 void test_stray_continuation_bytes_are_dropped(void)
 {
   expectConversion("\x80", "");
@@ -190,8 +223,9 @@ void test_overlong_and_invalid_sequences_are_dropped(void)
 void test_unsupported_characters_are_dropped(void)
 {
   expectConversion("a😀b", "ab");
-  expectConversion("a€ñЖ中b", "ab");
-  expectConversion("a\u0080\u009F\u00A0b", "ab");
+  expectConversion("a™ñЖ中b", "ab");
+  expectConversion("a\u0080\u009F\u00ADb", "ab");
+  expectConversion("a\u200B\u2009\u2010b", "ab"); // neighbours of the supported ones
   // Decomposed accent: the plain letter stays, as before.
   expectConversion("e\u0301", "e");
 }
@@ -334,10 +368,12 @@ int main(int, char **)
   RUN_TEST(test_every_required_character_is_mapped);
   RUN_TEST(test_capital_sharp_s_becomes_ss);
   RUN_TEST(test_sample_messages);
+  RUN_TEST(test_no_break_spaces_become_spaces);
   RUN_TEST(test_ascii_is_unchanged);
   RUN_TEST(test_empty_text);
   RUN_TEST(test_full_63_byte_messages);
   RUN_TEST(test_message_cut_inside_a_letter);
+  RUN_TEST(test_every_supported_character_can_be_cut);
   RUN_TEST(test_stray_continuation_bytes_are_dropped);
   RUN_TEST(test_broken_letter_does_not_swallow_the_next_one);
   RUN_TEST(test_overlong_and_invalid_sequences_are_dropped);
