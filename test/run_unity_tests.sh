@@ -17,6 +17,7 @@ trap cleanup EXIT
 sources=(
     "$PROJECT_DIR/src/core/AnimationState.cpp"
     "$PROJECT_DIR/src/core/ColorParser.cpp"
+    "$PROJECT_DIR/src/core/ScrollGlyphText.cpp"
     "$PROJECT_DIR/src/core/ScrollState.cpp"
     "$PROJECT_DIR/src/core/TemperatureHistory.cpp"
     "$PROJECT_DIR/src/core/video/MonoVideoCodec.cpp"
