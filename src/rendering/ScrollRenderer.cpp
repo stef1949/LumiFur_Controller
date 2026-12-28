@@ -1,15 +1,23 @@
 #include "rendering/RenderSupport.h"
 #include "rendering/ScrollRenderer.h"
+#include "rendering/fonts/ScrollSans9pt8b.h"
+#include "core/ScrollGlyphText.h"
 
 namespace { int16_t textX=0, textY=0, textMin=0; }
-char txt[64];
+char txt[64]; // Original UTF-8, as received, stored and echoed over BLE.
+namespace
+{
+// Drawable copy of txt. Rebuilt by initializeScrollingText(), so that measuring
+// and drawing always use the same text. Never longer than txt.
+char glyphText[sizeof(txt)] = {};
+}
 constexpr uint16_t SCROLL_BACKGROUND_INTERVAL_MS = 90;
 constexpr int16_t SCROLL_TEXT_GAP = 12;
 
 void drawText(int colorWheelOffset)
 {
   // Set text properties
-  dma_display->setFont(&FreeSans9pt7b);
+  dma_display->setFont(&ScrollSans9pt8b);
   dma_display->setTextSize(1);
 
   // Use the color wheel for text color
@@ -18,7 +26,7 @@ void drawText(int colorWheelOffset)
 
   // Set cursor and print text
   dma_display->setCursor(textX, textY);
-  dma_display->print(txt);
+  dma_display->print(glyphText);
 }
 
 void initializeScrollingText()
@@ -28,7 +36,9 @@ void initializeScrollingText()
     return;
   }
 
-  dma_display->setFont(&FreeSans9pt7b);
+  scroll::utf8ToGlyphText(txt, sizeof(txt), glyphText, sizeof(glyphText));
+
+  dma_display->setFont(&ScrollSans9pt8b);
   dma_display->setTextSize(1);
   dma_display->setTextWrap(false);
 
@@ -36,7 +46,7 @@ void initializeScrollingText()
   int16_t y1 = 0;
   uint16_t w = 0;
   uint16_t h = 0;
-  dma_display->getTextBounds(txt, 0, 0, &x1, &y1, &w, &h);
+  dma_display->getTextBounds(glyphText, 0, 0, &x1, &y1, &w, &h);
 
   textX = dma_display->width();
   textY = ((dma_display->height() - h) / 2) - y1;

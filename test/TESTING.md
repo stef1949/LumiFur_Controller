@@ -7,7 +7,8 @@ pio test -e native2          # Linux/macOS
 pio test -e native2_windows  # Windows with GCC in PATH
 ```
 
-The native source filter builds AnimationState, ColorParser, ScrollState,
+The native source filter builds AnimationState, ColorParser, ScrollGlyphText,
+ScrollState,
 TemperatureHistory, MonoVideoCodec, microphone math and MouthMorph. Header-based
 input debouncing, power policy, motion sampling and easing are tested directly.
 The former duplicated timer/threshold suites have been replaced by input and
